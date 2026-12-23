@@ -1,0 +1,17 @@
+venv/
+__pycache__/
+*.pyc
+.env
+*.log
+
+backups/*
+!backups/.gitkeep
+
+reports/*
+!reports/.gitkeep
+
+logs/*
+!logs/.gitkeep
+
+ansible/*.retry
+test_netconf.py

@@ -1,0 +1,79 @@
+
+---
+- name: Cisco Network Automation Toolkit
+  hosts: cisco_routers
+  gather_facts: false
+
+  vars:
+    project_root: "{{ playbook_dir }}/.."
+    report_timestamp: "{{ lookup('pipe', 'date +%Y-%m-%d_%H-%M-%S') }}"
+
+  tasks:
+
+    - name: Collect router information
+      cisco.ios.ios_command:
+        commands:
+          - show version
+          - show ip interface brief
+          - show privilege
+      register: device_info
+
+    - name: Retrieve running configuration
+      cisco.ios.ios_command:
+        commands:
+          - show running-config
+      register: running_config
+
+    - name: Create backup and report directories
+      ansible.builtin.file:
+        path: "{{ project_root }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - backups
+        - reports
+      delegate_to: localhost
+
+    - name: Save router configuration backup
+      ansible.builtin.copy:
+        content: "{{ running_config.stdout[0] }}"
+        dest: "{{ project_root }}/backups/ansible_running_config_{{ report_timestamp }}.cfg"
+        mode: "0600"
+      delegate_to: localhost
+
+    - name: Save device information report
+      ansible.builtin.copy:
+        content: |
+          CISCO NETWORK AUTOMATION TOOLKIT
+          ANSIBLE DEVICE REPORT
+          ========================================
+
+          Router: {{ ansible_host }}
+          Execution time: {{ report_timestamp }}
+
+          ROUTER VERSION
+          ========================================
+          {{ device_info.stdout[0] }}
+
+          INTERFACE INFORMATION
+          ========================================
+          {{ device_info.stdout[1] }}
+
+          PRIVILEGE INFORMATION
+          ========================================
+          {{ device_info.stdout[2] }}
+        dest: "{{ project_root }}/reports/ansible_device_report_{{ report_timestamp }}.txt"
+        mode: "0644"
+      delegate_to: localhost
+
+    - name: Display interface information
+      ansible.builtin.debug:
+        var: device_info.stdout[1]
+
+    - name: Display privilege information
+      ansible.builtin.debug:
+        var: device_info.stdout[2]
+
+    - name: Display completion message
+      ansible.builtin.debug:
+        msg: "Ansible discovery and configuration backup completed successfully."
